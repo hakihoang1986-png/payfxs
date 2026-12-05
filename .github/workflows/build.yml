@@ -18,7 +18,7 @@ jobs:
       - name: Put files in folders
         run: |
           mkdir -p src/main/java/com/payfx src/main/resources
-          mv PayFxClient.java PaymentParser.java src/main/java/com/payfx/
+          mv *.java src/main/java/com/payfx/
           mv fabric.mod.json src/main/resources/
       - run: gradle build -Pminecraft_version=${{ matrix.mc }} -Ploader_version=${{ matrix.loader }} -Pfabric_api_version=${{ matrix.api }}
       - name: Make sure the mod is not empty

@@ -1,5 +1,6 @@
 package com.payfx;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -37,6 +38,8 @@ public class PayFxClient implements ClientModInitializer {
     private ClientLevel activeLevel;
     private int age;
     private double ox, oy, oz;
+    private boolean menuKeyWasDown;
+    private boolean openMenu;
 
     @Override
     public void onInitializeClient() {
@@ -49,6 +52,14 @@ public class PayFxClient implements ClientModInitializer {
         // /payfx test 10m   (runs only on your computer, nothing is sent to the server)
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) ->
             dispatcher.register(ClientCommands.literal("payfx")
+                .then(ClientCommands.literal("auction").executes(context -> {
+                    openMenu = true;
+                    return 1;
+                }))
+                .then(ClientCommands.literal("refunds").executes(context -> {
+                    Auction.listRefunds();
+                    return 1;
+                }))
                 .then(ClientCommands.literal("test")
                     .then(ClientCommands.argument("amount", StringArgumentType.word())
                         .executes(context -> {
@@ -65,6 +76,7 @@ public class PayFxClient implements ClientModInitializer {
 
     private void handle(PaymentParser.Payment payment) {
         if (payment == null) return;
+        Auction.onPayment(payment.name(), payment.amount());
         PaymentParser.Tier tier = PaymentParser.tierFor(payment.amount());
         if (tier == PaymentParser.Tier.NONE) return;
 
@@ -74,7 +86,21 @@ public class PayFxClient implements ClientModInitializer {
         if (tier != PaymentParser.Tier.SIDE && queue.size() < 5) queue.add(payment);
     }
 
+    // Ctrl+J (or /payfx auction) opens the auction menu.
+    private void menuKey(Minecraft client) {
+        boolean ctrl = InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_LCONTROL)
+                || InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_RCONTROL);
+        boolean down = ctrl && InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_J);
+        if (client.player != null && client.screen == null && ((down && !menuKeyWasDown) || openMenu)) {
+            openMenu = false;
+            client.setScreen(new AuctionScreen());
+        }
+        menuKeyWasDown = down;
+    }
+
     private void tick(Minecraft client) {
+        menuKey(client);
+        Auction.tick();
         if (client.player == null || client.level == null) {
             active = null;
             queue.clear();
@@ -240,6 +266,7 @@ public class PayFxClient implements ClientModInitializer {
         Minecraft client = Minecraft.getInstance();
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
+        Auction.draw(graphics);
 
         if (active != null) {
             // screen flash at the start
