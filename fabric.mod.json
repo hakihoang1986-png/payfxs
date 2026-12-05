@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "payfx",
+  "version": "${version}",
+  "name": "Donut Pay FX",
+  "description": "Nuke, volcano and side popup effects when someone pays you. Client-side.",
+  "environment": "client",
+  "entrypoints": { "client": ["com.payfx.PayFxClient"] },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "${mc}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
