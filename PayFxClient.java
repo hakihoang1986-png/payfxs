@@ -94,6 +94,7 @@ public class PayFxClient implements ClientModInitializer {
         }
 
         if (isVolcano()) volcano(client); else nuke(client);
+        extraEffects(client);
         if (++age >= BIG_TICKS) active = null;
     }
 
@@ -169,6 +170,57 @@ public class PayFxClient implements ClientModInitializer {
         }
     }
 
+    // Extra VFX on top of the nuke and volcano.
+    private void extraEffects(Minecraft client) {
+        boolean volcano = isVolcano();
+
+        // opening blast: sparks flying in every direction
+        if (age == 0) {
+            for (int i = 0; i < 250; i++) {
+                spawn(client, i % 2 == 0 ? ParticleTypes.FIREWORK : ParticleTypes.END_ROD,
+                        0, 4, 0, spread(1.2), random.nextDouble() * 1.2, spread(1.2));
+            }
+            spawn(client, ParticleTypes.SONIC_BOOM, 0, 4, 0, 0, 0, 0);
+        }
+
+        // two spinning spirals around the blast
+        if (age < 100) {
+            for (int i = 0; i < 2; i++) {
+                for (int j = 0; j < 6; j++) {
+                    double h = (age * 0.4 + j * 4) % 28;
+                    double a = age * 0.3 + i * Math.PI + j * 0.5;
+                    spawn(client, volcano ? ParticleTypes.FLAME : ParticleTypes.SOUL_FIRE_FLAME,
+                            Math.cos(a) * 13, h, Math.sin(a) * 13, 0, 0.05, 0);
+                }
+            }
+        }
+
+        // repeating shockwave rings
+        if (age % 20 < 10 && age < 120) {
+            double r = (age % 20) * 2.2 + 3;
+            for (int i = 0; i < 48; i++) {
+                double a = i * Math.PI * 2 / 48;
+                spawn(client, ParticleTypes.ELECTRIC_SPARK, Math.cos(a) * r, 1, Math.sin(a) * r, 0, 0.1, 0);
+            }
+        }
+
+        // fireworks bursting in the sky
+        if (age > 30 && age % 10 == 0) {
+            double x = spread(18), y = 20 + random.nextDouble() * 14, z = spread(18);
+            for (int i = 0; i < 70; i++) {
+                spawn(client, volcano ? ParticleTypes.LAVA : ParticleTypes.FIREWORK,
+                        x, y, z, spread(0.5), spread(0.5), spread(0.5));
+            }
+            sound(client, "entity.firework_rocket.large_blast", 0.8f, 0.9f);
+        }
+
+        // ash raining down around you
+        for (int i = 0; i < 15; i++) {
+            spawn(client, volcano ? ParticleTypes.WHITE_ASH : ParticleTypes.ASH,
+                    spread(25), 4 + random.nextDouble() * 12, spread(25), 0, -0.05, 0);
+        }
+    }
+
     private double spread(double size) {
         return (random.nextDouble() * 2 - 1) * size;
     }
@@ -196,9 +248,38 @@ public class PayFxClient implements ClientModInitializer {
                 int rgb = isVolcano() ? 0xFF4500 : 0xFFFFFF;
                 graphics.fill(0, 0, width, height, (alpha << 24) | rgb);
             }
-            String title = (isVolcano() ? "VOLCANO! " : "NUKE! ") + active.name() + " paid " + active.shown();
-            graphics.text(client.font, title, (width - client.font.width(title)) / 2, height / 5,
-                    isVolcano() ? 0xFFFF7700 : 0xFFFFFF55, true);
+            int color = isVolcano() ? 0xFF7700 : 0xFFEE33;
+
+            // glowing border that pulses
+            int glow = 40 + (int) (30 * Math.sin(age * 0.5));
+            for (int i = 0; i < 6; i++) {
+                int a = (glow * (6 - i) / 6) << 24;
+                int d = i * 4;
+                graphics.fill(d, d, width - d, d + 4, a | color);
+                graphics.fill(d, height - d - 4, width - d, height - d, a | color);
+                graphics.fill(d, d + 4, d + 4, height - d - 4, a | color);
+                graphics.fill(width - d - 4, d + 4, width - d, height - d - 4, a | color);
+            }
+
+            // embers falling down the screen
+            for (int i = 0; i < 60; i++) {
+                int x = Math.floorMod(i * 97 + age, Math.max(1, width));
+                int y = Math.floorMod(i * 53 + age * (3 + i % 4), Math.max(1, height));
+                graphics.fill(x, y, x + 2, y + 2, 0xC0000000 | color);
+            }
+
+            // big pulsing title
+            String title = isVolcano() ? "VOLCANO!" : "NUKE!";
+            float scale = 3.0f + (float) Math.sin(age * 0.4) * 0.3f;
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(width / 2.0f, height / 5.0f);
+            graphics.pose().scale(scale, scale);
+            graphics.text(client.font, title, -client.font.width(title) / 2, -4, 0xFF000000 | color, true);
+            graphics.pose().popMatrix();
+
+            String who = active.name() + " paid " + active.shown();
+            graphics.text(client.font, who, (width - client.font.width(who)) / 2, height / 5 + 22,
+                    0xFFFFFFFF, true);
         }
 
         // side popups, right edge
