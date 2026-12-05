@@ -15,7 +15,14 @@ jobs:
         with: { distribution: temurin, java-version: "25" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "9.6.0" }
+      - name: Put files in folders
+        run: |
+          mkdir -p src/main/java/com/payfx src/main/resources
+          mv PayFxClient.java PaymentParser.java src/main/java/com/payfx/
+          mv fabric.mod.json src/main/resources/
       - run: gradle build -Pminecraft_version=${{ matrix.mc }} -Ploader_version=${{ matrix.loader }} -Pfabric_api_version=${{ matrix.api }}
+      - name: Make sure the mod is not empty
+        run: unzip -l build/libs/*.jar | grep PayFxClient.class
       - uses: actions/upload-artifact@v4
         with:
           name: payfx-${{ matrix.mc }}
